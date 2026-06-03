@@ -1,0 +1,2031 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>LAMPANG Smart CCTV | ระบบควบคุมกล้องวงจรปิดอัจฉริยะเทศบาลนครลำปาง</title>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Sarabun:wght@300;400;500;600;700&family=Chakra+Petch:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.10.0/dist/tabler-icons.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.min.css">
+  <style>
+    /* CSS Variables & Reset */
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    :root {
+      --bg-dark: #060b13;
+      --bg-sidebar: rgba(10, 18, 30, 0.85);
+      --bg-card: rgba(18, 32, 53, 0.65);
+      --accent: #00f0ff;
+      --accent-glow: rgba(0, 240, 255, 0.35);
+      --accent-orange: #ff7b00;
+      --accent-orange-glow: rgba(255, 123, 0, 0.35);
+      --live-green: #00e676;
+      --live-green-glow: rgba(0, 230, 118, 0.3);
+      --text-light: #f5f8fc;
+      --text-muted: #8fa0ba;
+      --border-dim: rgba(0, 240, 255, 0.15);
+      --border-focus: rgba(0, 240, 255, 0.5);
+      --sidebar-w: 320px;
+      --glass-bg: rgba(15, 27, 46, 0.7);
+      --glass-border: rgba(255, 255, 255, 0.06);
+    }
+
+    body, html {
+      height: 100%;
+      font-family: 'Sarabun', sans-serif;
+      background: var(--bg-dark);
+      color: var(--text-light);
+      overflow: hidden;
+    }
+
+    #app {
+      display: flex;
+      height: 100vh;
+      width: 100vw;
+      position: relative;
+    }
+
+    /* ========= SIDEBAR (Glassmorphism) ========= */
+    #sidebar {
+      width: var(--sidebar-w);
+      min-width: var(--sidebar-w);
+      background: var(--bg-sidebar);
+      backdrop-filter: blur(16px);
+      border-right: 1px solid var(--border-dim);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      z-index: 950;
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    #sidebar::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    }
+    #header {
+      padding: 18px 18px 10px;
+      border-bottom: 1px solid var(--border-dim);
+    }
+    #logo-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    #logo-icon {
+      width: 40px;
+      height: 40px;
+      background: linear-gradient(135deg, #0077ff, var(--accent));
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 15px var(--accent-glow);
+    }
+    #logo-icon i { font-size: 22px; color: #060b13; }
+    #logo-title {
+      font-family: 'Outfit', 'Chakra Petch', monospace;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--text-light);
+      letter-spacing: 0.5px;
+    }
+    #logo-title span {
+      color: var(--accent);
+    }
+    #logo-sub {
+      font-size: 10px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+    #dt-card {
+      background: rgba(0, 240, 255, 0.03);
+      border: 1px solid var(--border-dim);
+      border-radius: 8px;
+      padding: 10px 14px;
+    }
+    #date-line { font-size: 10px; color: var(--text-muted); }
+    #time-row {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      margin-top: 2px;
+    }
+    #time-line {
+      font-family: 'Chakra Petch', monospace;
+      font-size: 26px;
+      font-weight: 600;
+      letter-spacing: 1px;
+      font-variant-numeric: tabular-nums;
+      line-height: 1;
+      color: var(--accent);
+      text-shadow: 0 0 10px var(--accent-glow);
+    }
+    #tz-badge {
+      font-size: 8px;
+      font-family: 'Chakra Petch', monospace;
+      background: rgba(0, 240, 255, 0.12);
+      color: var(--accent);
+      padding: 1px 5px;
+      border-radius: 4px;
+      border: 1px solid rgba(0, 240, 255, 0.2);
+    }
+    #status-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 18px;
+      background: rgba(0, 230, 118, 0.04);
+      border-bottom: 1px solid var(--border-dim);
+    }
+    #status-label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--live-green);
+      font-weight: 600;
+    }
+    .pulse {
+      width: 8px;
+      height: 8px;
+      background: var(--live-green);
+      border-radius: 50%;
+      position: relative;
+    }
+    .pulse::after {
+      content: '';
+      position: absolute;
+      inset: -3px;
+      border-radius: 50%;
+      border: 1.5px solid var(--live-green);
+      animation: ring 1.5s infinite;
+    }
+    @keyframes ring {
+      0% { transform: scale(0.6); opacity: 1; }
+      100% { transform: scale(1.6); opacity: 0; }
+    }
+    #cnt-label { font-size: 10px; color: var(--text-muted); font-family: 'Chakra Petch', monospace; }
+    
+    #cam-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 6px 0;
+    }
+    #cam-list::-webkit-scrollbar { width: 4px; }
+    #cam-list::-webkit-scrollbar-track { background: transparent; }
+    #cam-list::-webkit-scrollbar-thumb { background: rgba(0, 240, 255, 0.15); border-radius: 4px; }
+    #cam-list::-webkit-scrollbar-thumb:hover { background: rgba(0, 240, 255, 0.3); }
+
+    .cam-item {
+      display: flex;
+      gap: 12px;
+      padding: 12px 18px;
+      border-left: 3px solid transparent;
+      border-bottom: 1px solid rgba(255,255,255,0.02);
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .cam-item:hover {
+      background: rgba(0, 240, 255, 0.04);
+      border-left-color: rgba(0, 240, 255, 0.4);
+    }
+    .cam-item.active {
+      background: rgba(0, 240, 255, 0.08);
+      border-left-color: var(--accent);
+    }
+    .cam-num {
+      width: 32px;
+      height: 32px;
+      background: rgba(0, 240, 255, 0.05);
+      border: 1px solid var(--border-dim);
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Chakra Petch', monospace;
+      font-weight: 700;
+      color: var(--accent);
+      flex-shrink: 0;
+      transition: all 0.2s ease;
+    }
+    .cam-item:hover .cam-num,
+    .cam-item.active .cam-num {
+      background: var(--accent);
+      color: #060b13;
+      border-color: var(--accent);
+      box-shadow: 0 0 8px var(--accent-glow);
+    }
+    .cam-info {
+      flex: 1;
+      min-width: 0;
+    }
+    .cam-name {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-light);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .cam-desc {
+      font-size: 10px;
+      color: var(--text-muted);
+      margin-top: 3px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .cam-live {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 9.5px;
+      color: var(--live-green);
+      font-family: 'Chakra Petch', monospace;
+      font-weight: 600;
+      margin-top: 4px;
+    }
+    .ldot {
+      width: 5px;
+      height: 5px;
+      background: var(--live-green);
+      border-radius: 50%;
+      animation: blink 1.4s infinite;
+    }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.2} }
+    
+    #sb-footer {
+      padding: 10px 16px;
+      border-top: 1px solid var(--border-dim);
+      background: rgba(6, 11, 19, 0.3);
+    }
+    #foot-tip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 10px;
+      color: var(--text-muted);
+    }
+    #foot-tip i { color: var(--accent); }
+
+    /* ========= MAP AREA ========= */
+    #map-area {
+      flex: 1;
+      position: relative;
+    }
+    #map {
+      width: 100%;
+      height: 100%;
+      background: var(--bg-dark);
+    }
+    #map-stats {
+      position: absolute;
+      bottom: 12px;
+      left: 12px;
+      z-index: 800;
+      display: flex;
+      gap: 8px;
+    }
+    .chip {
+      background: rgba(6, 11, 19, 0.85);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border-dim);
+      border-radius: 6px;
+      padding: 6px 12px;
+      font-size: 11px;
+      color: var(--text-light);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+    }
+    .chip i { color: var(--accent); }
+
+    /* ========= MAP CONTROLS ========= */
+    #map-controls {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      z-index: 900;
+      display: flex;
+      gap: 6px;
+      background: var(--glass-bg);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--glass-border);
+      border-radius: 8px;
+      padding: 4px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+    }
+    .map-ctrl-btn {
+      background: transparent;
+      border: none;
+      border-radius: 6px;
+      padding: 6px 12px;
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 500;
+      font-family: 'Sarabun', sans-serif;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .map-ctrl-btn i {
+      font-size: 14px;
+    }
+    .map-ctrl-btn:hover {
+      color: var(--text-light);
+      background: rgba(255, 255, 255, 0.05);
+    }
+    .map-ctrl-btn.active {
+      color: var(--accent);
+      background: rgba(0, 240, 255, 0.12);
+      border: 1px solid rgba(0, 240, 255, 0.25);
+    }
+
+    /* ========= SEARCH BOX ========= */
+    #search-box {
+      margin: 12px 18px 8px;
+      position: relative;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border-dim);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      transition: all 0.2s ease;
+    }
+    #search-box:focus-within {
+      border-color: var(--border-focus);
+      box-shadow: 0 0 10px rgba(0, 240, 255, 0.15);
+      background: rgba(255, 255, 255, 0.05);
+    }
+    #search-box input {
+      width: 100%;
+      background: transparent;
+      border: none;
+      outline: none;
+      padding: 10px 10px 10px 36px;
+      color: var(--text-light);
+      font-family: 'Sarabun', sans-serif;
+      font-size: 12.5px;
+    }
+    #search-box input::placeholder {
+      color: #4f6482;
+    }
+    .search-icon {
+      position: absolute;
+      left: 12px;
+      color: var(--text-muted);
+      font-size: 15px;
+      pointer-events: none;
+    }
+    #clear-search {
+      position: absolute;
+      right: 10px;
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 2px;
+      border-radius: 50%;
+    }
+    #clear-search:hover {
+      color: var(--text-light);
+      background: rgba(255,255,255,0.1);
+    }
+
+    /* ========= FILTER ROW ========= */
+    #filter-row {
+      display: flex;
+      gap: 6px;
+      padding: 0 18px 10px;
+      border-bottom: 1px solid var(--border-dim);
+    }
+    .filter-chip {
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid var(--border-dim);
+      border-radius: 20px;
+      padding: 4px 12px;
+      font-size: 10.5px;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.2s ease;
+      font-family: 'Sarabun', sans-serif;
+    }
+    .filter-chip:hover {
+      color: var(--text-light);
+      background: rgba(255, 255, 255, 0.05);
+    }
+    .filter-chip.active {
+      background: rgba(0, 240, 255, 0.12);
+      border-color: var(--accent);
+      color: var(--accent);
+      box-shadow: 0 0 8px rgba(0, 240, 255, 0.15);
+    }
+
+    /* ========= LOG FEED ========= */
+    #log-feed {
+      height: 110px;
+      background: rgba(6, 11, 19, 0.95);
+      border-top: 1px solid var(--border-dim);
+      border-bottom: 1px solid var(--border-dim);
+      display: flex;
+      flex-direction: column;
+      font-family: 'Chakra Petch', monospace;
+      font-size: 10px;
+    }
+    #log-feed-header {
+      padding: 6px 16px;
+      background: rgba(255,255,255,0.02);
+      border-bottom: 1px solid rgba(255,255,255,0.03);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      color: var(--text-muted);
+      font-weight: 600;
+      letter-spacing: 0.5px;
+    }
+    #log-feed-content {
+      flex: 1;
+      padding: 6px 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    #log-feed-content::-webkit-scrollbar { width: 3px; }
+    #log-feed-content::-webkit-scrollbar-thumb { background: rgba(0, 240, 255, 0.2); }
+    .log-item {
+      line-height: 1.3;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .log-time { color: var(--accent); margin-right: 6px; }
+    .log-tag-system { color: #8ba4c8; }
+    .log-tag-ai { color: var(--accent-orange); }
+    .log-tag-conn { color: var(--live-green); }
+    .pulse-amber {
+      width: 5px;
+      height: 5px;
+      background: var(--accent-orange);
+      border-radius: 50%;
+      animation: blink 1s infinite;
+    }
+
+    /* ========= SIDEBAR TOGGLE (MOBILE) ========= */
+    .sidebar-toggle-btn {
+      display: none;
+      position: absolute;
+      bottom: 12px;
+      right: 12px;
+      z-index: 950;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: rgba(10, 18, 30, 0.9);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border-dim);
+      color: var(--accent);
+      font-size: 20px;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.4);
+      transition: all 0.3s ease;
+    }
+    .sidebar-toggle-btn:hover {
+      background: var(--accent);
+      color: #060b13;
+      box-shadow: 0 0 15px var(--accent-glow);
+    }
+
+    /* ========= CUSTOM PULSING SVG MARKERS ========= */
+    .custom-marker-container {
+      background: transparent;
+      border: none;
+    }
+    .pulsing-marker-wrapper {
+      position: relative;
+      width: 40px;
+      height: 40px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .marker-core {
+      width: 24px;
+      height: 24px;
+      background: var(--accent);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 5;
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      border: 2px solid #060b13;
+      box-shadow: 0 0 8px var(--accent-glow);
+    }
+    .marker-core i {
+      color: #060b13;
+      font-size: 13px;
+      font-weight: bold;
+    }
+    .pulsing-marker-wrapper.active .marker-core {
+      background: var(--accent-orange);
+      border-color: #060b13;
+      box-shadow: 0 0 10px var(--accent-orange-glow);
+      transform: scale(1.2);
+    }
+    .pulsing-marker-wrapper.active .marker-core i {
+      color: #060b13;
+    }
+    .marker-pulse {
+      position: absolute;
+      width: 32px;
+      height: 32px;
+      border: 1.5px solid var(--accent);
+      border-radius: 50%;
+      z-index: 2;
+      animation: markerPulse 1.8s infinite ease-out;
+      opacity: 0;
+      pointer-events: none;
+    }
+    .pulsing-marker-wrapper.active .marker-pulse {
+      border-color: var(--accent-orange);
+    }
+    .marker-pulse-outer {
+      position: absolute;
+      width: 42px;
+      height: 42px;
+      border: 1px solid var(--accent);
+      border-radius: 50%;
+      z-index: 1;
+      animation: markerPulseOuter 1.8s infinite ease-out;
+      animation-delay: 0.6s;
+      opacity: 0;
+      pointer-events: none;
+    }
+    .pulsing-marker-wrapper.active .marker-pulse-outer {
+      border-color: var(--accent-orange);
+    }
+    .marker-label-badge {
+      position: absolute;
+      top: -3px;
+      right: -3px;
+      background: #060b13;
+      border: 1.5px solid var(--accent);
+      color: var(--accent);
+      font-family: 'Chakra Petch', monospace;
+      font-size: 9px;
+      font-weight: 700;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 6;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.5);
+      transition: all 0.3s ease;
+    }
+    .pulsing-marker-wrapper.active .marker-label-badge {
+      border-color: var(--accent-orange);
+      color: var(--accent-orange);
+    }
+    @keyframes markerPulse {
+      0% { transform: scale(0.6); opacity: 0; }
+      20% { opacity: 0.8; }
+      100% { transform: scale(1.4); opacity: 0; }
+    }
+    @keyframes markerPulseOuter {
+      0% { transform: scale(0.5); opacity: 0; }
+      20% { opacity: 0.6; }
+      100% { transform: scale(1.7); opacity: 0; }
+    }
+
+    /* ========= LEAFLET POPUP STYLING ========= */
+    .leaflet-popup-content-wrapper {
+      background: rgba(10, 18, 30, 0.95) !important;
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border-dim);
+      box-shadow: 0 10px 30px rgba(0,0,0,0.5), 0 0 15px rgba(0, 240, 255, 0.15) !important;
+      padding: 0 !important;
+      border-radius: 12px !important;
+      overflow: hidden;
+    }
+    .leaflet-popup-tip {
+      background: rgba(10, 18, 30, 0.95) !important;
+      border-left: 1px solid var(--border-dim);
+      border-bottom: 1px solid var(--border-dim);
+    }
+    .leaflet-popup-content {
+      margin: 0 !important;
+      padding: 0 !important;
+      width: auto !important;
+      min-width: 290px;
+      max-width: 370px;
+    }
+
+    .cctv-popup {
+      width: 100%;
+      overflow: hidden;
+      background: transparent;
+    }
+    .cctv-popup-header {
+      background: rgba(15, 27, 46, 0.6);
+      padding: 10px 14px;
+      font-weight: 600;
+      font-size: 13.5px;
+      border-bottom: 1px solid var(--border-dim);
+      color: var(--text-light);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .cctv-popup-header span i {
+      color: var(--accent);
+      margin-right: 6px;
+    }
+    .popup-status-badge {
+      font-size: 9px;
+      color: var(--live-green);
+      background: rgba(0, 230, 118, 0.1);
+      padding: 2px 6px;
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-family: 'Chakra Petch', monospace;
+      font-weight: 600;
+      border: 1px solid rgba(0, 230, 118, 0.15);
+    }
+    .cctv-popup-video {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #060b13;
+      overflow: hidden;
+    }
+    .cctv-popup-video iframe {
+      width: 100%;
+      height: 100%;
+      border: none;
+      display: block;
+    }
+    .popup-actions-bar {
+      background: rgba(15, 27, 46, 0.8);
+      padding: 8px 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border-top: 1px solid rgba(255, 255, 255, 0.05);
+    }
+    .popup-act-btn {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: var(--text-muted);
+      border-radius: 4px;
+      padding: 4px 8px;
+      font-size: 11px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .popup-act-btn:hover {
+      color: var(--accent);
+      background: rgba(0, 240, 255, 0.1);
+      border-color: var(--accent);
+    }
+    .popup-ping-text {
+      font-family: 'Chakra Petch', monospace;
+      font-size: 10px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 3px;
+    }
+    .popup-ping-text i {
+      color: var(--live-green);
+    }
+
+    /* ========= LEAFLET CONTROL OVERRIDES ========= */
+    .leaflet-bar {
+      border: 1px solid var(--border-dim) !important;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.3) !important;
+      border-radius: 6px !important;
+      overflow: hidden;
+    }
+    .leaflet-bar a {
+      background-color: var(--glass-bg) !important;
+      backdrop-filter: blur(10px);
+      color: var(--text-light) !important;
+      border-bottom: 1px solid var(--border-dim) !important;
+      transition: all 0.2s ease;
+    }
+    .leaflet-bar a:hover {
+      background-color: rgba(0, 240, 255, 0.12) !important;
+      color: var(--accent) !important;
+    }
+    .leaflet-bar a.leaflet-disabled {
+      background-color: rgba(6, 11, 19, 0.5) !important;
+      color: var(--text-muted) !important;
+    }
+
+    /* ========= COMMAND BUTTONS / AI TOGGLE ========= */
+    .single-topbar {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      z-index: 900;
+      display: flex;
+      gap: 10px;
+      pointer-events: none;
+    }
+    .btn-command {
+      pointer-events: auto;
+      background: rgba(6, 11, 19, 0.85);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border-dim);
+      border-radius: 30px;
+      padding: 8px 18px;
+      font-family: 'Chakra Petch', 'Sarabun', sans-serif;
+      font-weight: 600;
+      font-size: 12px;
+      color: var(--text-light);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+      box-shadow: 0 4px 15px rgba(0,0,0,0.4);
+    }
+    .btn-command i {
+      font-size: 15px;
+      color: var(--accent);
+      transition: all 0.2s;
+    }
+    .btn-command:hover {
+      background: rgba(0, 240, 255, 0.1);
+      border-color: var(--accent);
+      box-shadow: 0 0 15px rgba(0, 240, 255, 0.25);
+    }
+    .btn-ai-toggle.active {
+      background: rgba(255, 123, 0, 0.1);
+      border-color: var(--accent-orange);
+      color: var(--accent-orange);
+      box-shadow: 0 0 15px rgba(255, 123, 0, 0.25);
+    }
+    .btn-ai-toggle.active i {
+      color: var(--accent-orange);
+      animation: pulseGlow 1.5s infinite ease-in-out;
+    }
+    @keyframes pulseGlow {
+      0%, 100% { opacity: 0.6; }
+      50% { opacity: 1; transform: scale(1.1); }
+    }
+
+    /* ========= AI SIMULATION OVERLAY ========= */
+    .video-wrapper {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+    .ai-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+      font-family: 'Chakra Petch', monospace;
+    }
+    .ai-overlay.active {
+      opacity: 1;
+    }
+    .ai-box {
+      position: absolute;
+      border: 1.5px solid var(--accent);
+      box-shadow: inset 0 0 6px rgba(0, 240, 255, 0.15);
+      transition: all 0.6s cubic-bezier(0.25, 0.8, 0.25, 1);
+    }
+    .ai-box.vehicle {
+      border-color: var(--accent);
+    }
+    .ai-box.pedestrian {
+      border-color: var(--live-green);
+    }
+    .ai-box.motorbike {
+      border-color: #ff3d00;
+    }
+    .ai-box-label {
+      position: absolute;
+      top: -14px;
+      left: -1px;
+      background: currentColor;
+      color: #060b13;
+      font-size: 8px;
+      font-weight: 700;
+      padding: 0 4px;
+      border-radius: 2px 2px 0 0;
+      height: 13px;
+      line-height: 13px;
+      white-space: nowrap;
+    }
+    .ai-box.vehicle .ai-box-label { color: #060b13; background: var(--accent); }
+    .ai-box.pedestrian .ai-box-label { color: #060b13; background: var(--live-green); }
+    .ai-box.motorbike .ai-box-label { color: #f5f8fc; background: #ff3d00; }
+    
+    .ai-scanline {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, rgba(0, 240, 255, 0.4), transparent);
+      animation: scan 4s infinite linear;
+    }
+    @keyframes scan {
+      0% { top: 0%; }
+      50% { top: 100%; }
+      100% { top: 0%; }
+    }
+    .ai-telemetry {
+      position: absolute;
+      bottom: 6px;
+      left: 6px;
+      background: rgba(6, 11, 19, 0.8);
+      backdrop-filter: blur(4px);
+      border: 1px solid var(--border-dim);
+      border-radius: 4px;
+      padding: 3px 6px;
+      font-size: 8.5px;
+      color: var(--text-light);
+      display: flex;
+      gap: 8px;
+    }
+    .ai-telemetry span {
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    /* ========= MULTIVIEW MODAL ========= */
+    .mv-modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.85);
+      backdrop-filter: blur(16px);
+      z-index: 10000;
+      justify-content: center;
+      align-items: center;
+    }
+    .mv-modal.show { display: flex; }
+    
+    .mv-container {
+      width: 95vw;
+      max-width: 1440px;
+      height: 90vh;
+      background: rgba(10, 18, 30, 0.95);
+      border-radius: 20px;
+      border: 1px solid var(--border-dim);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.6), 0 0 30px rgba(0, 240, 255, 0.1);
+    }
+    
+    .mv-header {
+      padding: 14px 20px;
+      background: rgba(15, 27, 46, 0.7);
+      border-bottom: 1px solid var(--border-dim);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-shrink: 0;
+      gap: 15px;
+    }
+    
+    .mv-title {
+      font-family: 'Chakra Petch', monospace;
+      font-size: 1.15rem;
+      font-weight: 600;
+      color: var(--text-light);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .mv-title i {
+      color: var(--accent);
+    }
+    
+    .mv-layout-selector {
+      display: flex;
+      gap: 4px;
+      background: rgba(6, 11, 19, 0.6);
+      padding: 4px;
+      border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.05);
+    }
+    .layout-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 600;
+      font-family: 'Chakra Petch', monospace;
+      padding: 5px 12px;
+      border-radius: 5px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.2s ease;
+    }
+    .layout-btn:hover {
+      color: var(--text-light);
+    }
+    .layout-btn.active {
+      color: var(--accent);
+      background: rgba(0, 240, 255, 0.12);
+      box-shadow: inset 0 0 5px rgba(0, 240, 255, 0.2);
+    }
+    
+    .mv-close {
+      background: rgba(255,255,255,0.05);
+      border: none;
+      font-size: 20px;
+      color: var(--text-muted);
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      cursor: pointer;
+      transition: 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .mv-close:hover { background: var(--accent); color: #060b13; }
+    
+    /* Grid system */
+    .mv-grid {
+      flex: 1;
+      display: grid;
+      gap: 12px;
+      padding: 16px;
+      overflow-y: auto;
+      align-content: start;
+      background: rgba(6, 11, 19, 0.5);
+    }
+    .mv-grid::-webkit-scrollbar {
+      width: 4px;
+    }
+    .mv-grid::-webkit-scrollbar-track {
+      background: rgba(6, 11, 19, 0.5);
+    }
+    .mv-grid::-webkit-scrollbar-thumb {
+      background: var(--border-dim);
+      border-radius: 10px;
+    }
+    
+    /* Grid layout configurations */
+    .mv-grid.grid-layout-1 {
+      grid-template-columns: 1fr;
+      max-width: 960px;
+      margin: 0 auto;
+      width: 100%;
+    }
+    .mv-grid.grid-layout-4 {
+      grid-template-columns: repeat(2, 1fr);
+    }
+    .mv-grid.grid-layout-6 {
+      grid-template-columns: repeat(2, 1fr);
+    }
+    @media (min-width: 1000px) {
+      .mv-grid.grid-layout-6 {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+    .mv-grid.grid-layout-9 {
+      grid-template-columns: repeat(2, 1fr);
+    }
+    @media (min-width: 1000px) {
+      .mv-grid.grid-layout-9 {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+    
+    .mv-card {
+      background: rgba(10, 18, 30, 0.85);
+      border-radius: 12px;
+      border: 1px solid var(--border-dim);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: all 0.25s ease;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+    }
+    .mv-card.highlight {
+      border: 2px solid var(--accent);
+      box-shadow: 0 0 20px rgba(0, 240, 255, 0.35);
+    }
+    
+    .mv-card-header {
+      background: rgba(15, 27, 46, 0.7);
+      padding: 8px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 600;
+      flex-shrink: 0;
+      border-bottom: 1px solid rgba(255,255,255,0.03);
+    }
+    .mv-card-name { 
+      color: var(--text-light); 
+      white-space: nowrap; 
+      overflow: hidden; 
+      text-overflow: ellipsis; 
+      max-width: 75%;
+    }
+    .mv-card-id { 
+      background: rgba(0, 240, 255, 0.1); 
+      color: var(--accent); 
+      padding: 1px 8px; 
+      border-radius: 20px; 
+      font-size: 9.5px;
+      font-family: 'Chakra Petch', monospace;
+      font-weight: 700;
+      border: 1px solid rgba(0, 240, 255, 0.15);
+    }
+    
+    .mv-video {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #060b13;
+      overflow: hidden;
+    }
+    .mv-video iframe {
+      width: 100%;
+      height: 100%;
+      border: none;
+      display: block;
+    }
+    
+    .mv-card-footer {
+      background: rgba(15, 27, 46, 0.5);
+      padding: 6px 12px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      border-top: 1px solid rgba(255, 255, 255, 0.05);
+    }
+    .mv-card-btn {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      color: var(--text-muted);
+      border-radius: 4px;
+      padding: 3px 6px;
+      font-size: 9.5px;
+      font-family: 'Sarabun', sans-serif;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      transition: all 0.2s ease;
+    }
+    .mv-card-btn:hover {
+      color: var(--accent);
+      background: rgba(0, 240, 255, 0.08);
+      border-color: var(--accent);
+    }
+    .mv-card-btn i {
+      font-size: 11px;
+    }
+    .mv-card-ping {
+      font-family: 'Chakra Petch', monospace;
+      font-size: 9px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 3px;
+    }
+    .mv-card-ping i { color: var(--live-green); }
+
+    /* ========= STANDBY SLOT STYLING ========= */
+    .standby-card {
+      border: 1px dashed rgba(255, 255, 255, 0.1) !important;
+      background: rgba(6, 11, 19, 0.4) !important;
+      box-shadow: none !important;
+    }
+    .standby-video {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0,0,0,0.3) !important;
+    }
+    .standby-signal {
+      text-align: center;
+      color: var(--text-muted);
+      font-family: 'Chakra Petch', monospace;
+    }
+    .signal-off-icon {
+      font-size: 28px;
+      color: rgba(255, 255, 255, 0.15);
+      margin-bottom: 6px;
+      animation: flashWarning 2s infinite ease-in-out;
+    }
+    .standby-text {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      color: rgba(255, 255, 255, 0.25);
+    }
+    .standby-sub {
+      font-size: 8.5px;
+      color: rgba(255, 255, 255, 0.12);
+      margin-top: 2px;
+    }
+    @keyframes flashWarning {
+      0%, 100% { opacity: 0.3; }
+      50% { opacity: 0.7; }
+    }
+
+    /* ========= TOAST NOTIFICATION ========= */
+    #toast-container {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      z-index: 11000;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      pointer-events: none;
+    }
+    .toast {
+      pointer-events: auto;
+      background: rgba(10, 18, 30, 0.9);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border-dim);
+      border-left: 4px solid var(--accent);
+      border-radius: 6px;
+      padding: 12px 18px;
+      color: var(--text-light);
+      font-family: 'Sarabun', sans-serif;
+      font-size: 12px;
+      box-shadow: 0 5px 15px rgba(0,0,0,0.4);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 260px;
+      transform: translateX(120%);
+      transition: transform 0.3s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+    }
+    .toast.show {
+      transform: translateX(0);
+    }
+    .toast.success {
+      border-left-color: var(--live-green);
+    }
+    .toast.warning {
+      border-left-color: #ff3d00;
+    }
+    .toast.info {
+      border-left-color: var(--accent);
+    }
+    .toast i {
+      font-size: 16px;
+    }
+    .toast.success i { color: var(--live-green); }
+    .toast.info i { color: var(--accent); }
+
+    /* ========= LOADING SCREEN ========= */
+    #loading {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at center, #0f2545 0%, #060b13 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+      transition: opacity 0.5s ease;
+    }
+    #loading.fade-out { opacity: 0; pointer-events: none; }
+    .spinner-container {
+      position: relative;
+      width: 80px;
+      height: 80px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 20px;
+    }
+    .spinner-ring {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      border: 3px solid transparent;
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 1.2s cubic-bezier(0.5, 0, 0.5, 1) infinite;
+    }
+    .spinner-ring-inner {
+      position: absolute;
+      width: 70%;
+      height: 70%;
+      border: 2px solid transparent;
+      border-bottom-color: var(--accent-orange);
+      border-radius: 50%;
+      animation: spinBack 1.2s cubic-bezier(0.5, 0, 0.5, 1) infinite;
+    }
+    .spinner-icon {
+      font-size: 26px;
+      color: var(--accent);
+      animation: pulseIcon 1.5s infinite ease-in-out;
+    }
+    @keyframes spin { 100% { transform: rotate(360deg); } }
+    @keyframes spinBack { 100% { transform: rotate(-360deg); } }
+    @keyframes pulseIcon { 0%, 100% { opacity: 0.4; } 50% { opacity: 1; } }
+    
+    .loading-text { 
+      font-size: 17px; 
+      font-weight: 700; 
+      color: var(--text-light); 
+      font-family: 'Outfit', 'Sarabun', sans-serif;
+      letter-spacing: 0.5px;
+    }
+    .loading-text span { color: var(--accent); }
+    .loading-sub { font-size: 11px; color: var(--text-muted); margin-top: 6px; }
+
+    /* Responsive adjustments */
+    @media (max-width: 750px) {
+      .sidebar-toggle-btn {
+        display: flex;
+      }
+      #sidebar {
+        position: fixed;
+        left: -100%;
+        top: 0;
+        bottom: 0;
+        transition: left 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        box-shadow: 5px 0 25px rgba(0,0,0,0.5);
+      }
+      #sidebar.open {
+        left: 0;
+      }
+      .mv-grid { grid-template-columns: 1fr !important; gap: 10px; padding: 10px; }
+      .leaflet-popup-content { min-width: 250px; max-width: 300px; }
+      .single-topbar { flex-direction: column; gap: 6px; }
+      .btn-command { padding: 6px 12px; font-size: 11px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Toast System Container -->
+<div id="toast-container"></div>
+
+<!-- Mobile Sidebar Toggler -->
+<button id="sidebarToggle" class="sidebar-toggle-btn" title="เปิด/ปิด แผงควบคุม">
+  <i class="ti ti-menu-2"></i>
+</button>
+
+<!-- Glowing Tech Loading Screen -->
+<div id="loading">
+  <div class="spinner-container">
+    <div class="spinner-ring"></div>
+    <div class="spinner-ring-inner"></div>
+    <i class="ti ti-video spinner-icon"></i>
+  </div>
+  <div class="loading-text">LAMPANG <span>SMART CCTV</span></div>
+  <div class="loading-sub">ระบบกล้องวงจรปิดอัจฉริยะเทศบาลนครลำปาง</div>
+</div>
+
+<div id="app">
+  <!-- Sidebar -->
+  <div id="sidebar">
+    <div id="header">
+      <div id="logo-row">
+        <div id="logo-icon"><i class="ti ti-broadcast"></i></div>
+        <div>
+          <div id="logo-title">LAMPANG <span>SMART CCTV</span></div>
+          <div id="logo-sub">ระบบบริหารจัดการและประมวลผลกล้องสด</div>
+        </div>
+      </div>
+      <div id="dt-card">
+        <div id="date-line">วัน... ที่ ... พ.ศ. ...</div>
+        <div id="time-row">
+          <div id="time-line">00:00:00</div>
+          <span id="tz-badge">ICT</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Search box -->
+    <div id="search-box">
+      <i class="ti ti-search search-icon"></i>
+      <input type="text" id="cam-search" placeholder="ค้นหาชื่อจุดบริการกล้อง..." />
+      <button id="clear-search" title="ล้างการค้นหา"><i class="ti ti-x"></i></button>
+    </div>
+
+    <!-- Area/Type Filter Chips -->
+    <div id="filter-row">
+      <button class="filter-chip active" data-filter="all">ทั้งหมด</button>
+      <button class="filter-chip" data-filter="junction">แยกไฟแดง</button>
+      <button class="filter-chip" data-filter="community">ชุมชน/ตลาด</button>
+    </div>
+
+    <!-- Status Bar info -->
+    <div id="status-bar">
+      <div id="status-label"><div class="pulse"></div> เครือข่ายออนไลน์</div>
+      <div id="cnt-label">6 ช่องสัญญาณ</div>
+    </div>
+
+    <!-- Camera List container -->
+    <div id="cam-list"></div>
+
+    <!-- Simulated Live Activity Log Feed -->
+    <div id="log-feed">
+      <div id="log-feed-header">
+        <span><i class="ti ti-terminal-2"></i> SYSTEM LOGS</span>
+        <span class="pulse-amber"></span>
+      </div>
+      <div id="log-feed-content"></div>
+    </div>
+
+    <div id="sb-footer">
+      <div id="foot-tip"><i class="ti ti-info-circle"></i> คลิกที่รายการเพื่อโฟกัสบนแผนที่</div>
+    </div>
+  </div>
+
+  <!-- Map and Viewport Content -->
+  <div id="map-area">
+    <div id="map"></div>
+    
+    <!-- Custom Map Layer Switcher Widgets -->
+    <div id="map-controls">
+      <button id="btn-theme-dark" class="map-ctrl-btn active" title="แผนที่โหมดมืด (Dark Theme)">
+        <i class="ti ti-map-2"></i> <span>โหมดมืด</span>
+      </button>
+      <button id="btn-theme-satellite" class="map-ctrl-btn" title="แผนที่ดาวเทียมผสม (Google Hybrid)">
+        <i class="ti ti-world"></i> <span>ดาวเทียม</span>
+      </button>
+    </div>
+
+    <!-- Top Command Actions -->
+    <div class="single-topbar">
+      <button id="allCamsBtn" class="btn-command">
+        <i class="ti ti-layout-grid"></i> มัลติวิวอัจฉริยะ (Grid View)
+      </button>
+      <button id="aiToggleBtn" class="btn-command btn-ai-toggle">
+        <i class="ti ti-brain"></i> เปิด AI Analytics
+      </button>
+    </div>
+
+    <!-- Map Info overlay tags -->
+    <div id="map-stats">
+      <div class="chip"><i class="ti ti-map-pin"></i> อำเภอเมืองลำปาง</div>
+      <div class="chip"><i class="ti ti-antenna"></i> สัญญาณหลัก 6 จุด</div>
+    </div>
+  </div>
+</div>
+
+<!-- Multiview Modal Overlay Dialog -->
+<div id="multiviewModal" class="mv-modal">
+  <div class="mv-container">
+    <div class="mv-header">
+      <div class="mv-title"><i class="ti ti-layout-grid"></i> แผงควบคุมกล้องมัลติวิว (CCTV Control Center)</div>
+      
+      <!-- Layout selection options -->
+      <div class="mv-layout-selector">
+        <button class="layout-btn" data-grid="1" title="หน้าจอเดี่ยวโฟกัส (1x1)"><i class="ti ti-square"></i> 1x1</button>
+        <button class="layout-btn" data-grid="4" title="4 ช่องมองภาพ (2x2)"><i class="ti ti-layout-grid-dark"></i> 2x2</button>
+        <button class="layout-btn active" data-grid="6" title="6 ช่องมองภาพเริ่มต้น (3x2)"><i class="ti ti-layout-grid"></i> 3x2</button>
+        <button class="layout-btn" data-grid="9" title="9 ช่องมองภาพรวม (3x3)"><i class="ti ti-grid-dots"></i> 3x3</button>
+      </div>
+      
+      <button class="mv-close" id="closeModalBtn" title="ปิดหน้าต่าง"><i class="ti ti-x"></i></button>
+    </div>
+    <div id="multiviewGrid" class="mv-grid grid-layout-6"></div>
+  </div>
+</div>
+
+<!-- Scripts -->
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.min.js"></script>
+<script>
+  // Camera data with coordinates & classification types
+  const DEFAULT_CAMERAS = [
+    { id:1, type:"junction", name:"สี่แยกไฟแดง (แยกม้าขาว)", desc:"จุดตัดถนนพหลโยธินสายเก่า ใกล้รูปปั้นม้าขาว", lat:18.297451, lng:99.498662, url:"https://iocpiramid.com:8085/webrtc.html?src=rtsp%3A%2F%2Fadmin%3AP1r%40m1dnvrLpg%4010.0.10.3%3A554%2FStreaming%2FChannels%2F1801" },
+    { id:2, type:"community", name:"สถานีขนส่งผู้โดยสารจังหวัดลำปาง", desc:"บริเวณชานชาลา บขส. ลำปาง", lat:18.277163, lng:99.483642, url:"https://iocpiramid.com:8085/webrtc.html?src=rtsp%3A%2F%2Fadmin%3AP1r%40m1dnvrLpg%4010.0.10.4%3A554%2FStreaming%2FChannels%2F1401" },
+    { id:3, type:"junction", name:"ห้าแยกหอนาฬิกา", desc:"ศูนย์กลางเมืองลำปาง", lat:18.288734, lng:99.490415, url:"https://iocpiramid.com:8085/webrtc.html?src=rtsp%3A%2F%2Fadmin%3AP1r%40m1dnvrLpg%4010.0.10.3%3A554%2FStreaming%2FChannels%2F801" },
+    { id:4, type:"junction", name:"ถนนเขลางค์ตัดถนนพหลโยธิน", desc:"แยกสัญญาณไฟจราจรจุดเริ่มต้นถนนเขลางค์นคร", lat:18.290415, lng:99.510715, url:"https://iocpiramid.com:8085/webrtc.html?src=rtsp%3A%2F%2Fadmin%3AP1r%40m1dnvrLpg%4010.0.10.4%3A554%2FStreaming%2FChannels%2F501" },
+    { id:5, type:"junction", name:"แยกโรงเรียนเคนเน็ตแม็คเคนซี", desc:"สามแยกถนนจามเทวี หน้าโรงเรียน", lat:18.310441, lng:99.463964, url:"https://iocpiramid.com:8085/webrtc.html?src=rtsp%3A%2F%2Fadmin%3AP1r%40m1dnvrLpg%4010.0.10.4%3A554%2FStreaming%2FChannels%2F1001" },
+    { id:6, type:"community", name:"ตลาดกาดกองต้า 2", desc:"ถนนตลาดเก่าริมแม่น้ำวัง", lat:18.291187, lng:99.498707, url:"https://iocpiramid.com:8085/webrtc.html?src=rtsp%3A%2F%2Fadmin%3AP1r%40m1dnvrLpg%4010.0.10.3%3A554%2FStreaming%2FChannels%2F601" }
+  ];
+
+  let cameraList = [];
+  let map;
+  let markers = [];
+  let currentPopup = null;
+  let currentSearchQuery = '';
+  let currentCategoryFilter = 'all';
+  let googleLayer;
+  let darkLayer;
+  let currentMapLayer = 'dark'; // default map style
+
+  const modal = document.getElementById('multiviewModal');
+  const gridContainer = document.getElementById('multiviewGrid');
+
+  // Thailand Date and Time Digital Display
+  function updateDateTime() {
+    const now = new Date();
+    document.getElementById('date-line').innerText = now.toLocaleDateString('th-TH', { timeZone:'Asia/Bangkok', weekday:'long', year:'numeric', month:'long', day:'numeric' });
+    document.getElementById('time-line').innerText = now.toLocaleTimeString('th-TH', { timeZone:'Asia/Bangkok', hour:'2-digit', minute:'2-digit', second:'2-digit', hour12:false });
+  }
+  updateDateTime();
+  setInterval(updateDateTime, 1000);
+
+  // Dynamic Toast Notifications
+  function showToast(message, type = 'info') {
+    const container = document.getElementById('toast-container');
+    const toast = document.createElement('div');
+    toast.className = `toast ${type}`;
+    
+    let icon = 'ti-info-circle';
+    if (type === 'success') icon = 'ti-circle-check';
+    if (type === 'warning') icon = 'ti-alert-triangle';
+    
+    toast.innerHTML = `
+      <i class="ti ${icon}"></i>
+      <div>${message}</div>
+    `;
+    container.appendChild(toast);
+    
+    setTimeout(() => toast.classList.add('show'), 50);
+    
+    setTimeout(() => {
+      toast.classList.remove('show');
+      setTimeout(() => toast.remove(), 350);
+    }, 3000);
+  }
+
+  // Load geojson data with fallback
+  async function loadCameraData() {
+    try {
+      const res = await fetch('ลำปาง cctv.json');
+      if (!res.ok) throw new Error();
+      const geoJson = await res.json();
+      if (geoJson.features && geoJson.features.length) {
+        return geoJson.features.map(f => {
+          const name = f.properties.name || '';
+          let type = 'community';
+          if (name.includes('แยก') || name.includes('ไฟแดง') || name.includes('ถนน')) {
+            type = 'junction';
+          }
+          return {
+            id: f.properties.id,
+            type: type,
+            name: f.properties.name,
+            desc: f.properties.description,
+            lat: f.geometry.coordinates[1],
+            lng: f.geometry.coordinates[0],
+            url: f.properties.url
+          };
+        }).sort((a,b)=> a.id - b.id);
+      }
+    } catch(e) {}
+    return DEFAULT_CAMERAS;
+  }
+
+  // Custom Neon Pulsing Marker using SVG Leaflet DivIcon
+  const createCustomMarkerIcon = (camId, isActive = false) => {
+    return L.divIcon({
+      className: `custom-marker-container marker-cam-${camId}`,
+      html: `
+        <div class="pulsing-marker-wrapper ${isActive ? 'active' : ''}">
+          <div class="marker-pulse"></div>
+          <div class="marker-pulse-outer"></div>
+          <div class="marker-core">
+            <i class="ti ti-video"></i>
+          </div>
+          <div class="marker-label-badge">${camId}</div>
+        </div>
+      `,
+      iconSize: [40, 40],
+      iconAnchor: [20, 20],
+      popupAnchor: [0, -15]
+    });
+  };
+
+  // Map initialization with multiple styles
+  function initMap(centerLat, centerLng) {
+    googleLayer = L.tileLayer("https://{s}.google.com/vt/lyrs=s,h&x={x}&y={y}&z={z}", {
+      maxZoom: 18,
+      subdomains: ['mt0','mt1','mt2','mt3'],
+      attribution: '&copy; Google Hybrid'
+    });
+    
+    darkLayer = L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
+      maxZoom: 19,
+      attribution: '&copy; OpenStreetMap &copy; CARTO'
+    });
+    
+    const mapObj = L.map('map', { 
+      zoomControl: false,
+      layers: [darkLayer] // Start with sleek futuristic Dark mode tiles
+    }).setView([centerLat, centerLng], 15);
+    
+    L.control.zoom({ position: 'bottomright' }).addTo(mapObj);
+    return mapObj;
+  }
+
+  // Marker builder
+  function buildMarkers(mapRef, cameras) {
+    markers.forEach(m => mapRef.removeLayer(m.marker));
+    markers = [];
+    cameras.forEach(cam => {
+      const marker = L.marker([cam.lat, cam.lng], { 
+        icon: createCustomMarkerIcon(cam.id, false) 
+      }).addTo(mapRef);
+      
+      marker.on('click', () => openCameraPopup(cam.id));
+      markers.push({ id: cam.id, marker });
+    });
+  }
+
+  // Simulated click triggers for Toast alerts
+  window.triggerMockSnapshot = function(camId) {
+    const cam = cameraList.find(c => c.id === camId);
+    showToast(`ถ่ายภาพหน้าจอเฟรมสดสำเร็จ: บันทึกข้อมูลของ "${cam ? cam.name : '#' + camId}" เรียบร้อย`, 'success');
+  };
+  
+  window.triggerMockDiagnose = function(camId) {
+    const cam = cameraList.find(c => c.id === camId);
+    showToast(`การวิเคราะห์: สัญญาณ ${cam ? cam.name : '#' + camId} มีเสถียรภาพสูง ปิงคงที่`, 'info');
+  };
+
+  // Camera Popup detailing
+  function openCameraPopup(camId) {
+    const cam = cameraList.find(c => c.id === camId);
+    if (!cam) return;
+    if (currentPopup) map.closePopup(currentPopup);
+    
+    // Check if AI is active
+    const isAiActive = document.getElementById('aiToggleBtn').classList.contains('active');
+    const aiActiveCls = isAiActive ? 'active' : '';
+
+    const popupContent = `
+      <div class="cctv-popup">
+        <div class="cctv-popup-header">
+          <span><i class="ti ti-video"></i> ${cam.name}</span>
+          <span class="popup-status-badge"><span class="ldot"></span> LIVE</span>
+        </div>
+        <div class="cctv-popup-video video-wrapper" data-id="${cam.id}">
+          <iframe src="${cam.url}" allow="autoplay; fullscreen" allowfullscreen loading="lazy" scrolling="no" style="overflow:hidden;"></iframe>
+          <div class="ai-overlay ${aiActiveCls}">
+            <div class="ai-box vehicle" style="top: 25%; left: 35%; width: 22%; height: 28%;"><span class="ai-box-label">CAR: 94%</span></div>
+            <div class="ai-box pedestrian" style="top: 55%; left: 15%; width: 12%; height: 30%;"><span class="ai-box-label">PERSON: 89%</span></div>
+            <div class="ai-scanline"></div>
+            <div class="ai-telemetry">
+              <div>FPS: <span class="ai-fps-val">30.0</span></div>
+              <div>PING: <span class="ai-latency-val">22ms</span></div>
+              <div>DETECT: <span class="ai-counts-val">1 Car, 1 Person</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="popup-actions-bar">
+          <button class="popup-act-btn" onclick="triggerMockSnapshot(${cam.id})" title="ถ่ายภาพหน้าจอ"><i class="ti ti-camera-selfie"></i></button>
+          <button class="popup-act-btn" onclick="triggerMockDiagnose(${cam.id})" title="วินิจฉัยสัญญาณ"><i class="ti ti-adjustments-alt"></i></button>
+          <span style="flex:1"></span>
+          <span class="popup-ping-text"><i class="ti ti-broadcast"></i> <span class="cam-ping-val">22</span> ms</span>
+        </div>
+      </div>
+    `;
+    
+    const popup = L.popup({ maxWidth: 380, minWidth: 290 }).setLatLng([cam.lat, cam.lng]).setContent(popupContent);
+    map.openPopup(popup);
+    currentPopup = popup;
+    map.flyTo([cam.lat, cam.lng], 16, { duration: 0.8 });
+    
+    // Highlight active element in list
+    document.querySelectorAll('.cam-item').forEach(el => el.classList.remove('active'));
+    const activeSidebar = document.querySelector(`.cam-item[data-id="${cam.id}"]`);
+    if (activeSidebar) {
+      activeSidebar.classList.add('active');
+      activeSidebar.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    // Dynamic marker highlighting
+    markers.forEach(m => {
+      m.marker.setIcon(createCustomMarkerIcon(m.id, m.id === camId));
+    });
+  }
+
+  // Sidebar list builder
+  function buildSidebar(cameras) {
+    const container = document.getElementById('cam-list');
+    container.innerHTML = '';
+    
+    if (cameras.length === 0) {
+      container.innerHTML = `
+        <div style="padding: 30px; text-align: center; color: var(--text-muted); font-size: 12px;">
+          <i class="ti ti-search-off" style="font-size: 24px; opacity: 0.5; display: block; margin-bottom: 8px;"></i>
+          ไม่พบข้อมูลกล้องวงจรปิดตามเงื่อนไข
+        </div>
+      `;
+      return;
+    }
+
+    cameras.forEach(cam => {
+      const div = document.createElement('div');
+      div.className = 'cam-item';
+      div.setAttribute('data-id', cam.id);
+      div.innerHTML = `
+        <div class="cam-num">${cam.id}</div>
+        <div class="cam-info">
+          <div class="cam-name">${cam.name}</div>
+          <div class="cam-desc">${cam.desc}</div>
+          <div class="cam-live"><span class="ldot"></span> LIVE</div>
+        </div>
+      `;
+      div.onclick = () => {
+        openCameraPopup(cam.id);
+        // Mobile auto-collapse sidebar
+        if (window.innerWidth <= 750) {
+          document.getElementById('sidebar').classList.remove('open');
+          document.getElementById('sidebarToggle').innerHTML = '<i class="ti ti-menu-2"></i>';
+        }
+      };
+      container.appendChild(div);
+    });
+  }
+
+  // Real-time filtering and searches
+  function filterCameras() {
+    const query = currentSearchQuery.toLowerCase().trim();
+    
+    const filtered = cameraList.filter(cam => {
+      const matchesSearch = cam.name.toLowerCase().includes(query) || 
+                            cam.desc.toLowerCase().includes(query) || 
+                            cam.id.toString() === query;
+      
+      let matchesFilter = true;
+      if (currentCategoryFilter === 'junction') {
+        matchesFilter = cam.type === 'junction';
+      } else if (currentCategoryFilter === 'community') {
+        matchesFilter = cam.type === 'community';
+      }
+      
+      return matchesSearch && matchesFilter;
+    });
+    
+    buildSidebar(filtered);
+    
+    // Hide or show map markers matching filters
+    markers.forEach(m => {
+      const cam = filtered.find(c => c.id === m.id);
+      if (cam) {
+        if (!map.hasLayer(m.marker)) {
+          m.marker.addTo(map);
+        }
+      } else {
+        if (map.hasLayer(m.marker)) {
+          map.removeLayer(m.marker);
+        }
+      }
+    });
+  }
+
+  // Multiview Layout rendering (Interactive Slots + Standby templates)
+  function renderMultiView(highlightId = null) {
+    gridContainer.innerHTML = '';
+    const currentGridSize = parseInt(document.querySelector('.layout-btn.active').dataset.grid);
+    
+    gridContainer.className = `mv-grid grid-layout-${currentGridSize}`;
+    
+    const isAiActive = document.getElementById('aiToggleBtn').classList.contains('active');
+    const aiActiveCls = isAiActive ? 'active' : '';
+
+    const camerasToRender = cameraList.slice(0, currentGridSize);
+    
+    camerasToRender.forEach(cam => {
+      const card = document.createElement('div');
+      card.className = 'mv-card';
+      if (highlightId === cam.id) card.classList.add('highlight');
+      card.innerHTML = `
+        <div class="mv-card-header">
+          <span class="mv-card-name">${cam.name}</span>
+          <span class="mv-card-id">#${cam.id}</span>
+        </div>
+        <div class="mv-video video-wrapper" data-id="${cam.id}">
+          <iframe src="${cam.url}" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen loading="lazy" scrolling="no" style="overflow:hidden;"></iframe>
+          <div class="ai-overlay ${aiActiveCls}">
+            <div class="ai-box vehicle" style="top: 30%; left: 20%; width: 25%; height: 35%;"><span class="ai-box-label">CAR: 91%</span></div>
+            <div class="ai-box pedestrian" style="top: 50%; left: 60%; width: 12%; height: 28%;"><span class="ai-box-label">PERSON: 87%</span></div>
+            <div class="ai-scanline"></div>
+            <div class="ai-telemetry">
+              <div>FPS: <span class="ai-fps-val">30.0</span></div>
+              <div>PING: <span class="ai-latency-val">24ms</span></div>
+              <div>DETECT: <span class="ai-counts-val">1 Car, 1 Person</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="mv-card-footer">
+          <button class="mv-card-btn" onclick="triggerMockSnapshot(${cam.id})" title="ถ่ายภาพหน้าจอ"><i class="ti ti-camera-selfie"></i> Capture</button>
+          <button class="mv-card-btn" onclick="triggerMockDiagnose(${cam.id})" title="วินิจฉัยสัญญาณ"><i class="ti ti-adjustments-alt"></i> Diagnose</button>
+          <span style="flex:1"></span>
+          <span class="mv-card-ping"><i class="ti ti-broadcast"></i> <span class="cam-ping-val">24</span> ms</span>
+        </div>
+      `;
+      gridContainer.appendChild(card);
+    });
+    
+    // standby cards for 3x3 layout
+    if (currentGridSize > cameraList.length) {
+      const emptyCount = currentGridSize - cameraList.length;
+      for (let i = 0; i < emptyCount; i++) {
+        const standbyId = cameraList.length + i + 1;
+        const card = document.createElement('div');
+        card.className = 'mv-card standby-card';
+        card.innerHTML = `
+          <div class="mv-card-header">
+            <span class="mv-card-name">ช่องสัญญาณสำรอง (Standby Node ${standbyId})</span>
+            <span class="mv-card-id">#${standbyId}</span>
+          </div>
+          <div class="mv-video standby-video">
+            <div class="standby-signal">
+              <i class="ti ti-antenna-off signal-off-icon"></i>
+              <div class="standby-text">NO SIGNAL</div>
+              <div class="standby-sub">WAITING FOR STREAMS</div>
+            </div>
+          </div>
+        `;
+        gridContainer.appendChild(card);
+      }
+    }
+  }
+
+  function openMultiView() {
+    renderMultiView(null);
+    modal.classList.add('show');
+    document.body.style.overflow = 'hidden';
+    showToast('เปิดใช้งานโหมดมุมมองรวมมัลติวิวเรียบร้อย', 'info');
+  }
+  function closeMultiView() {
+    modal.classList.remove('show');
+    document.body.style.overflow = '';
+  }
+
+  // System Activity Logging simulator
+  const logFeedContent = document.getElementById('log-feed-content');
+  const logMessages = [
+    { tag: 'ai', text: 'ตรวจพบจราจรหนาแน่นปานกลางที่ แยกม้าขาว' },
+    { tag: 'ai', text: 'คนเดินเท้าข้ามถนนหนาแน่นบริเวณ กาดกองต้า' },
+    { tag: 'conn', text: 'สตรีมสัญญาณกล้องได้รับการปรับบิตเรตตามความจุช่องสัญญาณ' },
+    { tag: 'system', text: 'กำลังตรวจสอบสถานะเครือข่ายกล้อง CCTV ประจำนาที: ปกติ' },
+    { tag: 'conn', text: 'สัญญานของกล้อง บขส. ลำปาง เชื่อมต่อสมบูรณ์ (Latency: 18ms)' },
+    { tag: 'ai', text: 'ตรวจพบความหนาแน่นยานพาหนะผิดปกติที่ ห้าแยกหอนาฬิกา' },
+    { tag: 'system', text: 'ล้างหน่วยความจำแคชความจำสตรีมวิดีโอหลักสำเร็จ' },
+    { tag: 'ai', text: 'กล้องหอนาฬิกา: ปรับความสว่างสตรีมอัตโนมัติเนื่องจากสภาพแสงภายนอก' }
+  ];
+
+  function addLogItem(messageObj) {
+    if (!logFeedContent) return;
+    
+    const now = new Date();
+    const timeStr = now.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+    
+    let tagClass = 'log-tag-system';
+    let tagLabel = '[SYS]';
+    if (messageObj.tag === 'ai') {
+      tagClass = 'log-tag-ai';
+      tagLabel = '[AI]';
+    } else if (messageObj.tag === 'conn') {
+      tagClass = 'log-tag-conn';
+      tagLabel = '[NET]';
+    }
+    
+    const div = document.createElement('div');
+    div.className = 'log-item';
+    div.innerHTML = `<span class="log-time">${timeStr}</span><span class="${tagClass}">${tagLabel}</span> ${messageObj.text}`;
+    
+    logFeedContent.appendChild(div);
+    logFeedContent.scrollTop = logFeedContent.scrollHeight;
+    
+    while (logFeedContent.childNodes.length > 25) {
+      logFeedContent.removeChild(logFeedContent.firstChild);
+    }
+  }
+
+  function startLiveLogs() {
+    for (let i = 0; i < 4; i++) {
+      const idx = Math.floor(Math.random() * logMessages.length);
+      addLogItem(logMessages[idx]);
+    }
+    
+    setInterval(() => {
+      const idx = Math.floor(Math.random() * logMessages.length);
+      addLogItem(logMessages[idx]);
+    }, 6000 + Math.random() * 4000);
+  }
+
+  // Active AI Object Bounding jitter & telemetry updater
+  function runAiSimulation() {
+    setInterval(() => {
+      const isAiActive = document.getElementById('aiToggleBtn').classList.contains('active');
+      if (!isAiActive) return;
+
+      document.querySelectorAll('.video-wrapper').forEach(wrapper => {
+        const pingVal = Math.floor(Math.random() * 12) + 12; // 12 - 24 ms
+        wrapper.querySelectorAll('.cam-ping-val').forEach(el => el.innerText = pingVal);
+        wrapper.querySelectorAll('.ai-latency-val').forEach(el => el.innerText = `${pingVal}ms`);
+        
+        const fpsVal = (29.7 + Math.random() * 0.6).toFixed(1);
+        wrapper.querySelectorAll('.ai-fps-val').forEach(el => el.innerText = fpsVal);
+        
+        const cars = Math.floor(Math.random() * 4) + 1;
+        const people = Math.floor(Math.random() * 3);
+        const bikes = Math.floor(Math.random() * 2);
+        
+        wrapper.querySelectorAll('.ai-counts-val').forEach(el => {
+          el.innerText = `${cars} Cars, ${people} Peds, ${bikes} Bikes`;
+        });
+        
+        // Jitter bounding boxes
+        wrapper.querySelectorAll('.ai-box').forEach(box => {
+          const top = parseInt(box.style.top);
+          const left = parseInt(box.style.left);
+          
+          const dTop = (Math.random() * 6 - 3);
+          const dLeft = (Math.random() * 6 - 3);
+          
+          const newTop = Math.max(10, Math.min(65, top + dTop));
+          const newLeft = Math.max(10, Math.min(70, left + dLeft));
+          
+          box.style.top = `${newTop}%`;
+          box.style.left = `${newLeft}%`;
+        });
+      });
+    }, 1800);
+  }
+
+  // Core setup
+  async function bootstrap() {
+    const loaded = await loadCameraData();
+    cameraList = loaded.length ? loaded : DEFAULT_CAMERAS;
+    const centerCam = cameraList.find(c => c.id === 3) || cameraList[0];
+    
+    // Map init
+    map = initMap(centerCam.lat, centerCam.lng);
+    buildMarkers(map, cameraList);
+    buildSidebar(cameraList);
+
+    // Sidebar Toggling for Mobile screens
+    const sidebar = document.getElementById('sidebar');
+    const sidebarToggle = document.getElementById('sidebarToggle');
+    
+    sidebarToggle.addEventListener('click', (e) => {
+      sidebar.classList.toggle('open');
+      const isOpen = sidebar.classList.contains('open');
+      sidebarToggle.innerHTML = isOpen ? '<i class="ti ti-x"></i>' : '<i class="ti ti-menu-2"></i>';
+      e.stopPropagation();
+    });
+
+    document.addEventListener('click', (e) => {
+      if (window.innerWidth <= 750 && sidebar.classList.contains('open')) {
+        if (!sidebar.contains(e.target) && e.target !== sidebarToggle) {
+          sidebar.classList.remove('open');
+          sidebarToggle.innerHTML = '<i class="ti ti-menu-2"></i>';
+        }
+      }
+    });
+
+    // Map theme triggers
+    document.getElementById('btn-theme-dark').addEventListener('click', () => {
+      if (currentMapLayer !== 'dark') {
+        map.removeLayer(googleLayer);
+        darkLayer.addTo(map);
+        currentMapLayer = 'dark';
+        document.getElementById('btn-theme-dark').classList.add('active');
+        document.getElementById('btn-theme-satellite').classList.remove('active');
+        showToast('สลับแผนที่เป็นโหมดมืดแบบประหยัดพลังงานเรียบร้อย', 'info');
+      }
+    });
+
+    document.getElementById('btn-theme-satellite').addEventListener('click', () => {
+      if (currentMapLayer !== 'satellite') {
+        map.removeLayer(darkLayer);
+        googleLayer.addTo(map);
+        currentMapLayer = 'satellite';
+        document.getElementById('btn-theme-satellite').classList.add('active');
+        document.getElementById('btn-theme-dark').classList.remove('active');
+        showToast('สลับแผนที่เป็นภาพถ่ายดาวเทียมผสมข้อมูลทางหลวงเรียบร้อย', 'info');
+      }
+    });
+
+    // Sidebar search triggers
+    const searchInput = document.getElementById('cam-search');
+    const clearSearchBtn = document.getElementById('clear-search');
+    
+    searchInput.addEventListener('input', (e) => {
+      currentSearchQuery = e.target.value;
+      if (currentSearchQuery.length > 0) {
+        clearSearchBtn.style.display = 'flex';
+      } else {
+        clearSearchBtn.style.display = 'none';
+      }
+      filterCameras();
+    });
+    
+    clearSearchBtn.addEventListener('click', () => {
+      searchInput.value = '';
+      currentSearchQuery = '';
+      clearSearchBtn.style.display = 'none';
+      filterCameras();
+    });
+
+    // Filter Chips binding
+    document.querySelectorAll('.filter-chip').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        document.querySelectorAll('.filter-chip').forEach(b => b.classList.remove('active'));
+        e.target.classList.add('active');
+        currentCategoryFilter = e.target.dataset.filter;
+        filterCameras();
+      });
+    });
+
+    // Multiview Modals binding
+    document.getElementById('allCamsBtn').addEventListener('click', openMultiView);
+    document.getElementById('closeModalBtn').addEventListener('click', closeMultiView);
+    modal.addEventListener('click', (e) => { if (e.target === modal) closeMultiView(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && modal.classList.contains('show')) closeMultiView(); });
+
+    // AI CV Toggle Click handling
+    const aiToggleBtn = document.getElementById('aiToggleBtn');
+    aiToggleBtn.addEventListener('click', () => {
+      aiToggleBtn.classList.toggle('active');
+      const isActive = aiToggleBtn.classList.contains('active');
+      
+      if (isActive) {
+        aiToggleBtn.innerHTML = '<i class="ti ti-brain"></i> ปิด AI Analytics';
+        showToast('เปิดระบบสแกนวัตถุและวิเคราะห์จราจรอัจฉริยะ (AI Mode)', 'success');
+      } else {
+        aiToggleBtn.innerHTML = '<i class="ti ti-brain"></i> เปิด AI Analytics';
+        showToast('ปิดระบบประมวลผล AI เรียบร้อย', 'info');
+      }
+      
+      document.querySelectorAll('.ai-overlay').forEach(overlay => {
+        if (isActive) {
+          overlay.classList.add('active');
+        } else {
+          overlay.classList.remove('active');
+        }
+      });
+    });
+
+    // Multiview Layout Switcher bindings
+    document.querySelectorAll('.layout-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        const targetBtn = e.target.closest('.layout-btn');
+        if (!targetBtn) return;
+        
+        document.querySelectorAll('.layout-btn').forEach(b => b.classList.remove('active'));
+        targetBtn.classList.add('active');
+        
+        renderMultiView();
+        showToast(`เปลี่ยนมุมมองตารางภาพมัลติวิวเป็น ${targetBtn.innerText} สำเร็จ`, 'info');
+      });
+    });
+
+    // Loading transition
+    const loader = document.getElementById('loading');
+    loader.classList.add('fade-out');
+    setTimeout(() => loader.remove(), 500);
+
+    // Boot background services
+    startLiveLogs();
+    runAiSimulation();
+  }
+
+  bootstrap();
+</script>
+</body>
+</html>
