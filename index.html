@@ -1433,12 +1433,12 @@
 <script>
   // Camera data with coordinates & classification types
   const DEFAULT_CAMERAS = [
-    { id:1, type:"junction", name:"สี่แยกไฟแดง (แยกม้าขาว)", desc:"จุดตัดถนนพหลโยธินสายเก่า ใกล้รูปปั้นม้าขาว", lat:18.297451, lng:99.498662, url:"https://iocpiramid.com:8085/webrtc.html?src=rtsp%3A%2F%2Fadmin%3AP1r%40m1dnvrLpg%4010.0.10.3%3A554%2FStreaming%2FChannels%2F1801" },
-    { id:2, type:"community", name:"สถานีขนส่งผู้โดยสารจังหวัดลำปาง", desc:"บริเวณชานชาลา บขส. ลำปาง", lat:18.277163, lng:99.483642, url:"https://iocpiramid.com:8085/webrtc.html?src=rtsp%3A%2F%2Fadmin%3AP1r%40m1dnvrLpg%4010.0.10.4%3A554%2FStreaming%2FChannels%2F1401" },
-    { id:3, type:"junction", name:"ห้าแยกหอนาฬิกา", desc:"ศูนย์กลางเมืองลำปาง", lat:18.288734, lng:99.490415, url:"https://iocpiramid.com:8085/webrtc.html?src=rtsp%3A%2F%2Fadmin%3AP1r%40m1dnvrLpg%4010.0.10.3%3A554%2FStreaming%2FChannels%2F801" },
-    { id:4, type:"junction", name:"ถนนเขลางค์ตัดถนนพหลโยธิน", desc:"แยกสัญญาณไฟจราจรจุดเริ่มต้นถนนเขลางค์นคร", lat:18.290415, lng:99.510715, url:"https://iocpiramid.com:8085/webrtc.html?src=rtsp%3A%2F%2Fadmin%3AP1r%40m1dnvrLpg%4010.0.10.4%3A554%2FStreaming%2FChannels%2F501" },
-    { id:5, type:"junction", name:"แยกโรงเรียนเคนเน็ตแม็คเคนซี", desc:"สามแยกถนนจามเทวี หน้าโรงเรียน", lat:18.310441, lng:99.463964, url:"https://iocpiramid.com:8085/webrtc.html?src=rtsp%3A%2F%2Fadmin%3AP1r%40m1dnvrLpg%4010.0.10.4%3A554%2FStreaming%2FChannels%2F1001" },
-    { id:6, type:"community", name:"ตลาดกาดกองต้า 2", desc:"ถนนตลาดเก่าริมแม่น้ำวัง", lat:18.291187, lng:99.498707, url:"https://iocpiramid.com:8085/webrtc.html?src=rtsp%3A%2F%2Fadmin%3AP1r%40m1dnvrLpg%4010.0.10.3%3A554%2FStreaming%2FChannels%2F601" }
+    { id:1, type:"junction", name:"สี่แยกไฟแดง (แยกม้าขาว)", desc:"จุดตัดถนนพหลโยธินสายเก่า ใกล้รูปปั้นม้าขาว", lat:18.297451, lng:99.498662, url:"https://iocpiramid.com:8085/stream.html?src=rtsp%3A%2F%2Fadmin%3AP1r%40m1dnvrLpg%4010.0.10.3%3A554%2FStreaming%2FChannels%2F1801" },
+    { id:2, type:"community", name:"สถานีขนส่งผู้โดยสารจังหวัดลำปาง", desc:"บริเวณชานชาลา บขส. ลำปาง", lat:18.277163, lng:99.483642, url:"https://iocpiramid.com:8085/stream.html?src=rtsp%3A%2F%2Fadmin%3AP1r%40m1dnvrLpg%4010.0.10.4%3A554%2FStreaming%2FChannels%2F1401" },
+    { id:3, type:"junction", name:"ห้าแยกหอนาฬิกา", desc:"ศูนย์กลางเมืองลำปาง", lat:18.288734, lng:99.490415, url:"https://iocpiramid.com:8085/stream.html?src=rtsp%3A%2F%2Fadmin%3AP1r%40m1dnvrLpg%4010.0.10.3%3A554%2FStreaming%2FChannels%2F801" },
+    { id:4, type:"junction", name:"ถนนเขลางค์ตัดถนนพหลโยธิน", desc:"แยกสัญญาณไฟจราจรจุดเริ่มต้นถนนเขลางค์นคร", lat:18.290415, lng:99.510715, url:"https://iocpiramid.com:8085/stream.html?src=rtsp%3A%2F%2Fadmin%3AP1r%40m1dnvrLpg%4010.0.10.4%3A554%2FStreaming%2FChannels%2F501" },
+    { id:5, type:"junction", name:"แยกโรงเรียนเคนเน็ตแม็คเคนซี", desc:"สามแยกถนนจามเทวี หน้าโรงเรียน", lat:18.310441, lng:99.463964, url:"https://iocpiramid.com:8085/stream.html?src=rtsp%3A%2F%2Fadmin%3AP1r%40m1dnvrLpg%4010.0.10.4%3A554%2FStreaming%2FChannels%2F1001" },
+    { id:6, type:"community", name:"ตลาดกาดกองต้า 2", desc:"ถนนตลาดเก่าริมแม่น้ำวัง", lat:18.291187, lng:99.498707, url:"https://iocpiramid.com:8085/stream.html?src=rtsp%3A%2F%2Fadmin%3AP1r%40m1dnvrLpg%4010.0.10.3%3A554%2FStreaming%2FChannels%2F601" }
   ];
 
   let cameraList = [];
